@@ -24,6 +24,7 @@ import FullscreenImageModal from '../scene/r3f/FullscreenImageModal.jsx';
 import useIntroClock from '../lift/useIntroClock.js';
 import useBoot from '../boot/useBoot.js';
 import BootScreen from '../boot/BootScreen.jsx';
+import useFloorViews from '../hooks/useFloorViews.js';
 import useViewport from '../hooks/useViewport.js';
 import useReducedMotion from '../motion/reduced.js';
 import DebugPanel from '../debug/DebugPanel.jsx';
@@ -40,6 +41,7 @@ export default function Dieselpunk() {
   const {
     floorPos, deckIndex, moving, rideTo, cycleDoors, scrub, setScrub, ride, ridePhase, ticker,
   } = useLift();
+  useFloorViews(deckIndex);
   const { vw, vh } = useViewport();
   // Named `tr`, not `t`: `useIntroClock` below already owns `t` for the
   // intro's own progress, and the two would otherwise shadow each other.

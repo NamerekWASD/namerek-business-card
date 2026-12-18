@@ -2,10 +2,17 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 
+// `functions/stats` runs only on Cloudflare. Without this Vite answers the
+// tracker's address with `index.html`, and the page logs a syntax error.
+const noStats = ({ middlewares }) => {
+  middlewares.use('/stats', (req, res) => { res.statusCode = 404; res.end(); });
+};
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    { name: 'no-stats', configureServer: noStats, configurePreviewServer: noStats },
     // basicSsl()
   ],
   server: {

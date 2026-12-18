@@ -11,8 +11,15 @@ const watch = (page) => {
   return problems;
 };
 
+/** Stands in for Umami's tracker, which `vite preview` has no Function for. */
+const TRACKER = `window.views = [];
+window.umami = { track: (build) => window.views.push(build({}).url) };`;
+
 const open = async (page) => {
   const problems = watch(page);
+  await page.route('**/stats/script.js', (route) => route.fulfill({
+    contentType: 'application/javascript', body: TRACKER,
+  }));
   await page.goto('/');
   await page.waitForLoadState('networkidle');
   return problems;
@@ -25,6 +32,14 @@ test.describe('a phone', () => {
     const problems = await open(page);
     await expect(page.locator('main.bld')).toBeVisible();
     expect(problems).toEqual([]);
+  });
+
+  test('counts the floor a visitor stops at', async ({ page }) => {
+    await open(page);
+    await page.keyboard.press('End');
+    // Only the last view: without a GPU one frame of the scroll can take over
+    // a second, and a floor that stood still for that long counts too.
+    await expect.poll(() => page.evaluate(() => window.views.at(-1)), { timeout: 15_000 }).toBe('/#kontakt');
   });
 });
 

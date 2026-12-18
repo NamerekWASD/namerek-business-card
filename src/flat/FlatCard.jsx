@@ -10,6 +10,7 @@ import FloorKontakt from './FloorKontakt.jsx';
 import { prefersReducedMotion } from '../motion/reduced.js';
 import FlatLang from './FlatLang.jsx';
 import { useLocale } from '../i18n/LocaleContext.jsx';
+import useFloorViews from '../hooks/useFloorViews.js';
 import useViewport from '../hooks/useViewport.js';
 
 // The second rendering of the card: the same building, told without a lift.
@@ -44,6 +45,7 @@ export default function FlatCard() {
   const scrollerRef = useRef(null);
   const [active, setActive] = useState(0);
   const [progress, setProgress] = useState(0);
+  useFloorViews(active);
 
   useEffect(() => {
     const el = scrollerRef.current;
