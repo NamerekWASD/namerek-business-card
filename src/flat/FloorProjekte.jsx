@@ -8,6 +8,7 @@ import Crawl from './Crawl.jsx';
 import FullscreenImageModal from '../scene/r3f/FullscreenImageModal.jsx';
 import { useLocale, usePick, useT } from '../i18n/LocaleContext.jsx';
 import { AddressIcon } from '../ui/icons.jsx';
+import useShotSrc from '../ui/useShotSrc.js';
 
 // The archive, on a picture tube. It pages the same flat run of shots the
 // console in the scene pages — `SLIDES`, not `PROJECTS` — for the same reason:
@@ -43,7 +44,7 @@ import { AddressIcon } from '../ui/icons.jsx';
 //
 //   the glass          — what it looks like              the picture
 //   the legend         — which shot this is              caption + shot number
-//   the control rail   — everything you can press        pager, and the source
+//   the control rail   — everything you can press        pager, source, docs
 //   the notice window  — what the project is and why     the blurb, scrolled
 //   the batten         — what was shipped, and when      stack + release stamp
 //
@@ -60,9 +61,14 @@ function FloorProjekte() {
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const slide = SLIDES[index];
+  const picture = useShotSrc(slide);
   const step = (delta) => setIndex((i) => Math.min(SLIDES.length - 1, Math.max(0, i + delta)));
   const blurb = slide ? localized(slide.blurb, slide.blurbI18n, locale) : '';
   const caption = slide ? localized(slide.caption, slide.captionI18n, locale) : '';
+  const links = [
+    { href: slide?.url, label: 'floorProjekte.viewSource', short: 'floorProjekte.viewSourceShort' },
+    { href: slide?.docs, label: 'floorProjekte.viewDocs', short: 'floorProjekte.viewDocsShort' },
+  ].filter((link) => link.href);
 
   return (
     <Floor meta={FLOORS[2]}>
@@ -80,7 +86,12 @@ function FloorProjekte() {
               aria-label={slide ? t('floorProjekte.viewFullscreenAria', { title: slide.title }) : t('floorProjekte.archiveEmptyAria')}
             >
               {slide && (
-                <img src={slide.src} alt={t('floorProjekte.screenshotAlt', { title: slide.title })} loading="lazy" />
+                <img
+                  src={picture.src}
+                  onError={picture.onError}
+                  alt={t('floorProjekte.screenshotAlt', { title: slide.title })}
+                  loading="lazy"
+                />
               )}
               <span className="crt-scan" />
               <span className="crt-roll" />
@@ -133,17 +144,22 @@ function FloorProjekte() {
               >
                 {t('floorProjekte.nextLabel')}
               </button>
-              {slide?.url && (
-                <a
-                  className="link-btn link-btn--sm"
-                  href={slide.url}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  aria-label={t('floorProjekte.viewSource')}
-                >
-                  <AddressIcon href={slide.url} />
-                  {t('floorProjekte.viewSourceShort')}
-                </a>
+              {links.length > 0 && (
+                <div className="console-links">
+                  {links.map(({ href, label, short }) => (
+                    <a
+                      key={href}
+                      className="link-btn link-btn--sm"
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      aria-label={t(label)}
+                    >
+                      <AddressIcon href={href} />
+                      {t(short)}
+                    </a>
+                  ))}
+                </div>
               )}
             </div>
           </div>

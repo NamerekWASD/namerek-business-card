@@ -83,6 +83,12 @@ export const STRINGS = {
   'floorProjekte.viewSourceShort': {
     de: 'Quelltext', en: 'Source', uk: 'Код', ru: 'Код',
   },
+  'floorProjekte.viewDocs': {
+    de: 'Dokumentation ansehen', en: 'View documentation', uk: 'Переглянути документацію', ru: 'Смотреть документацию',
+  },
+  'floorProjekte.viewDocsShort': {
+    de: 'Doku', en: 'Docs', uk: 'Документація', ru: 'Документация',
+  },
 
   'floorKontakt.formTitle': {
     de: 'Werks-Depeschenformular',

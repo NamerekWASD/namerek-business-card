@@ -3,6 +3,7 @@ import { LAYERS } from '../layers.js';
 import { SLIDES, localized } from '../../decks/projects.js';
 import { useLocale, useT } from '../../i18n/LocaleContext.jsx';
 import { ExternalIcon } from '../../ui/icons.jsx';
+import useShotSrc from '../../ui/useShotSrc.js';
 import usePictureZoom from './usePictureZoom.js';
 
 const FOCUSABLE_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -41,6 +42,7 @@ function Viewer({
     onClose,
   });
   const { reset, onKeyDown: zoomKey } = zoom;
+  const picture = useShotSrc(slide);
 
   // Focus moves in on open and comes back out on close — the trigger is a
   // click on a mesh inside the R3F canvas, not a focusable DOM element, so
@@ -127,7 +129,7 @@ function Viewer({
       </button>
       <a
         className="fullscreen-modal-original"
-        href={slide.src}
+        href={picture.src}
         target="_blank"
         rel="noreferrer"
         aria-label={t('fullscreenModal.original')}
@@ -162,8 +164,9 @@ function Viewer({
       >
         <div ref={stageRef} className="fullscreen-modal-stage" {...zoom.hands}>
           <img
-            key={slide.src}
-            src={slide.src}
+            key={picture.src}
+            src={picture.src}
+            onError={picture.onError}
             alt={caption || slide.title}
             className={`fullscreen-modal-image${zoom.glide ? ' is-gliding' : ''}`}
             style={{ transform: zoom.transform }}

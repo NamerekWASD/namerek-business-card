@@ -297,8 +297,9 @@
 
    So it is a grid, not a wrapping flex row: the pager takes the width in three
    columns with the counter its own natural size between them, and the source
-   plate spans the whole of a second row. Two rows always, in every language
-   and at every width, and nothing here can reflow when a shot changes. */
+   plate — shared with the docs plate, where a project has one — spans the
+   whole of a second row. Two rows always, in every language and at every
+   width, and nothing here can reflow when a shot changes. */
 .console {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -330,11 +331,16 @@
   padding: 5px 11px;
   box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.55), 0 2px 0 #120c07;
 }
-/* A row of its own, all the way across: it is the one control here that leaves
-   the site, and a plate that wide is also the only shape that stays honest in
-   german, where "Quelltext" beside a pager would not fit at all. */
-.crt-col .link-btn {
+/* A row of their own, all the way across: the links are the controls here that
+   leave the site, and a row that wide is also the only shape that stays honest
+   in german, where "Quelltext" beside a pager would not fit at all. */
+.console-links {
   grid-column: 1 / -1;
+  display: flex;
+  gap: inherit;
+}
+.crt-col .link-btn {
+  flex: 1 1 0;
   justify-content: center;
   padding: 4px 10px;
   gap: 7px;

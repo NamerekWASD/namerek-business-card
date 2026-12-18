@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../i18n/locale.js';
 import { PROJECTS, localized, projectSlides, releaseStamp } from './projects.js';
@@ -101,6 +102,14 @@ describe('the archive itself', () => {
   it('points every picture somewhere a browser can fetch', () => {
     for (const slide of projectSlides()) {
       expect(slide.src).toMatch(/^(\/|https?:|data:|blob:)/);
+    }
+  });
+
+  it('keeps an own copy of every picture that lives on another host', () => {
+    for (const slide of projectSlides()) {
+      if (!/^https?:/.test(slide.src)) continue;
+      expect(slide.fallback, slide.src).toMatch(/^\/projects\//);
+      expect(existsSync(`public${slide.fallback}`), slide.fallback).toBe(true);
     }
   });
 

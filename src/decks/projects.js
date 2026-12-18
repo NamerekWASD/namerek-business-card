@@ -13,6 +13,7 @@ import { t } from '../i18n/strings.js';
 //   id: 'medienarchiv',
 //   title: 'Medienarchiv',
 //   url: 'https://example.org',        // optional — the LINK button's address
+//   docs: 'https://docs.example.org',  // optional — a second link, flat card only
 //   blurb: 'Was es ist, in einem Satz.',
 //   stack: 'ASP.NET CORE · REACT',
 //   shots: [
@@ -24,7 +25,10 @@ import { t } from '../i18n/strings.js';
 //
 // A shot is a bare URL when there is nothing to say about it and an object when
 // there is. `src` is only ever a URL, so `import shot from '...'` works too —
-// the folder is simply the path of least resistance.
+// the folder is simply the path of least resistance. A `src` on another host
+// needs a `fallback`: a copy in `public/projects/`, shown when the host does
+// not answer. That host must send `Access-Control-Allow-Origin`, or the scene
+// cannot take the picture as a texture.
 //
 // ── one fact, one surface ───────────────────────────────────────────────────
 // `blurb` and `stack` look like two ways of saying the same thing and are not:
@@ -74,10 +78,10 @@ import { t } from '../i18n/strings.js';
 
 /**
  * @typedef {Partial<Record<'en' | 'uk' | 'ru', string>>} I18nSidecar
- * @typedef {{ src: string, caption?: string, captionI18n?: I18nSidecar }} Shot
+ * @typedef {{ src: string, fallback?: string, caption?: string, captionI18n?: I18nSidecar }} Shot
  * @typedef {{ shipped?: string, due?: string }} Release
  * @typedef {{
- *   id: string, title: string, url?: string | null,
+ *   id: string, title: string, url?: string | null, docs?: string,
  *   blurb?: string, blurbI18n?: I18nSidecar, stack?: string, release?: Release,
  *   shots: Array<string | Shot>,
  * }} Project
@@ -118,6 +122,13 @@ export function localized(base, i18n, locale) {
   return i18n?.[locale] ?? base;
 }
 
+// Even Keel's README pictures, read from its `main` — the latest release — so a
+// release there changes them here without a deploy of this site.
+const evenKeelShot = (name) => ({
+  src: `https://raw.githubusercontent.com/NamerekT/even-keel/main/assets/screens/${name}.png`,
+  fallback: `/projects/even-keel/${name}.png`,
+});
+
 /**
  * The archive itself. Empty is a legitimate state and a painted one: the glass
  * shows a test card and every control on the console stays dark, which is what
@@ -130,6 +141,7 @@ export const PROJECTS = [
     id: 'even-keel',
     title: 'Even Keel',
     url: 'https://github.com/NamerekT/even-keel',
+    docs: 'https://even-keel-site.boreray-balance.ts.net',
     blurb: 'Ein Staffellauf für KI-Agenten: der Backlog läuft Aufgabe für Aufgabe nach Abhängigkeiten, '
       + 'jede in eigener Claude-Code-Sitzung — in drei Wochen schloss die Kette 421 von 428 Aufgaben.',
     blurbI18n: {
@@ -144,19 +156,19 @@ export const PROJECTS = [
     release: { shipped: '2026-10' },
     shots: [
       {
-        src: '/projects/even-keel/chain.png', caption: 'Die Kette eines Projekts',
+        ...evenKeelShot('chain'), caption: 'Die Kette eines Projekts',
         captionI18n: { en: "A project's chain", uk: 'Ланцюжок проєкту', ru: 'Цепочка проекта' },
       },
       {
-        src: '/projects/even-keel/question.png', caption: 'Rückfrage des Agenten im Chat',
+        ...evenKeelShot('question'), caption: 'Rückfrage des Agenten im Chat',
         captionI18n: { en: 'The agent asks a question in chat', uk: 'Питання агента в чаті', ru: 'Вопрос агента в чате' },
       },
       {
-        src: '/projects/even-keel/limit.png', caption: 'Warten aufs Limit, Cache warm',
+        ...evenKeelShot('limit'), caption: 'Warten aufs Limit, Cache warm',
         captionI18n: { en: 'Waiting out a limit, cache warm', uk: 'Чекає ліміт, кеш теплий', ru: 'Ждёт лимит, кэш тёплый' },
       },
       {
-        src: '/projects/even-keel/stats.png', caption: 'Statistikseite',
+        ...evenKeelShot('stats'), caption: 'Statistikseite',
         captionI18n: { en: 'Stats page', uk: 'Сторінка статистики', ru: 'Страница статистики' },
       },
     ],
@@ -257,9 +269,9 @@ export const PROJECTS = [
 
 /**
  * @typedef {{
- *   key: string, project: string, title: string, url: string | null,
+ *   key: string, project: string, title: string, url: string | null, docs: string | null,
  *   blurb: string, blurbI18n?: I18nSidecar, stack: string, release: Release,
- *   src: string, caption: string, captionI18n?: I18nSidecar, shot: number, shots: number,
+ *   src: string, fallback: string | null, caption: string, captionI18n?: I18nSidecar, shot: number, shots: number,
  * }} Slide
  */
 
@@ -284,11 +296,13 @@ export function projectSlides(projects = PROJECTS) {
       project: project.id,
       title: project.title,
       url: project.url ?? null,
+      docs: project.docs ?? null,
       blurb: project.blurb ?? '',
       blurbI18n: project.blurbI18n,
       stack: project.stack ?? '',
       release: project.release ?? {},
       src: shot.src,
+      fallback: shot.fallback ?? null,
       caption: shot.caption ?? '',
       captionI18n: shot.captionI18n,
       shot: i + 1,

@@ -147,7 +147,11 @@ describe('the archive floor between two shots', () => {
     const rail = declarationsFor('.console', CSS);
     expect(rail).toMatch(/display:\s*grid/);
     expect(rail).toMatch(/grid-template-columns:\s*1fr auto 1fr/);
-    expect(declarationsFor('.crt-col .link-btn', CSS)).toMatch(/grid-column:\s*1 \/ -1/);
+    // One link or two, the second row is one row.
+    const links = declarationsFor('.console-links', CSS);
+    expect(links).toMatch(/grid-column:\s*1 \/ -1/);
+    expect(links).toMatch(/display:\s*flex/);
+    expect(links).not.toMatch(/flex-wrap/);
   });
 
   it('halves the pager but not the target a thumb aims at', () => {

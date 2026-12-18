@@ -575,7 +575,7 @@ function ProjectSlide({ y, z, w, h, page, aspect, onImageClick }) {
 
     let live = true;
     const missing = () => t('screen.archive.missing', locale);
-    loadShot(slide.src)
+    loadShot(slide)
       .then((img) => { if (live) { paintSlide(surface.canvas, img, slide, aspect, undefined, locale); show(); } })
       .catch(() => {
         if (live) { paintSlide(surface.canvas, null, slide, aspect, missing(), locale); show(); }

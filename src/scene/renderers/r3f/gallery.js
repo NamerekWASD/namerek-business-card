@@ -350,31 +350,45 @@ export function gallerySurface() {
 // Kept by URL for the life of the page. The archive is a handful of files and
 // paging back and forth through it must not go to the network again — and, more
 // to the point, must not repaint the glass a frame *after* the counter moved.
-/** @type {Map<string, HTMLImageElement>} */
+/** @type {Map<string, { img: HTMLImageElement | null, done: Promise<HTMLImageElement> }>} */
 const shots = new Map();
 
-/** The image if it is already decoded, so a repeat visit paints in one pass. */
+/** The image if it has already landed, so a repeat visit paints in one pass. */
 export function readyShot(src) {
-  const img = shots.get(src);
-  return img && img.complete && img.naturalWidth > 0 ? img : null;
+  return shots.get(src)?.img ?? null;
 }
 
-/** @param {string} src @returns {Promise<HTMLImageElement>} */
-export function loadShot(src) {
-  const held = shots.get(src);
-  if (held) {
-    if (held.complete && held.naturalWidth > 0) return Promise.resolve(held);
-    return new Promise((ok, no) => {
-      held.addEventListener('load', () => ok(held), { once: true });
-      held.addEventListener('error', () => no(new Error(src)), { once: true });
-    });
-  }
-  const img = new Image();
-  shots.set(src, img);
-  const done = new Promise((ok, no) => {
+/** @param {string} url @returns {Promise<HTMLImageElement>} */
+function fetchImage(url) {
+  return new Promise((ok, no) => {
+    const img = new Image();
+    // Without it a picture from another host taints the canvas, and WebGL
+    // refuses a tainted canvas as a texture.
+    img.crossOrigin = 'anonymous';
     img.addEventListener('load', () => ok(img), { once: true });
-    img.addEventListener('error', () => no(new Error(src)), { once: true });
+    img.addEventListener('error', () => no(new Error(url)), { once: true });
+    img.src = url;
   });
-  img.src = src;
-  return done;
+}
+
+/**
+ * The shot's picture, or its copy on this site when the picture does not come.
+ * Either way it is kept under `src`; a shot with neither is asked for again on
+ * the next visit.
+ *
+ * @param {{ src: string, fallback?: string | null }} shot
+ * @returns {Promise<HTMLImageElement>}
+ */
+export function loadShot({ src, fallback }) {
+  const held = shots.get(src);
+  if (held) return held.done;
+  const entry = { img: null, done: null };
+  const keep = (img) => { entry.img = img; return img; };
+  entry.done = fetchImage(src).then(keep, (error) => {
+    if (!fallback) throw error;
+    return fetchImage(fallback).then(keep);
+  });
+  entry.done.catch(() => shots.delete(src));
+  shots.set(src, entry);
+  return entry.done;
 }

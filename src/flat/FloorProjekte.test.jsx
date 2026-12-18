@@ -58,7 +58,30 @@ describe('FloorProjekte', () => {
     const link = console_.querySelector('a[href^="http"]');
     expect(link, 'the source link is not in the control rail').toBeTruthy();
     // And nowhere else in the panel: one control, one place.
-    expect(container.querySelectorAll('.panel a[href^="http"]').length).toBe(1);
+    expect(container.querySelectorAll('.panel a[href^="http"]').length)
+      .toBe(console_.querySelectorAll('a[href^="http"]').length);
+  });
+
+  it('puts the docs site on a plate of its own beside the source', () => {
+    const target = SLIDES.findIndex((s) => s.docs);
+    const { container } = render(<FloorProjekte />);
+    const next = container.querySelectorAll('.console button')[1];
+    for (let i = 0; i < target; i += 1) fireEvent.click(next);
+    const links = [...container.querySelectorAll('.console a.link-btn')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([SLIDES[target].url, SLIDES[target].docs]);
+    expect(links[0].textContent).not.toBe(links[1].textContent);
+    expect(links[1].target).toBe('_blank');
+    expect(links[1].rel).toContain('noopener');
+  });
+
+  it('shows the own copy on the tube when the remote picture does not come', () => {
+    const { container } = render(<FloorProjekte />);
+    const picture = () => container.querySelector('.crt img');
+    expect(picture().getAttribute('src')).toBe(SLIDES[0].src);
+    fireEvent.error(picture());
+    expect(picture().getAttribute('src')).toBe(SLIDES[0].fallback);
+    fireEvent.click(container.querySelectorAll('.console button')[1]);
+    expect(picture().getAttribute('src')).toBe(SLIDES[1].src);
   });
 
   it.skipIf(SLIDES.every((s) => s.url))('shows no link at all for a project without a public source', () => {

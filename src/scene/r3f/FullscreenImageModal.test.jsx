@@ -218,4 +218,14 @@ describe('focus and the original', () => {
     expect(link.target).toBe('_blank');
     expect(link.getAttribute('aria-label')).toBeTruthy();
   });
+
+  it('shows and links the own copy when the remote picture does not come', () => {
+    const { container, image, show } = open();
+    expect(SLIDES[0].fallback).toBeTruthy();
+    fireEvent.error(image());
+    expect(image().getAttribute('src')).toBe(SLIDES[0].fallback);
+    expect(container.querySelector('a.fullscreen-modal-original').getAttribute('href')).toBe(SLIDES[0].fallback);
+    show(1);
+    expect(image().getAttribute('src')).toBe(SLIDES[1].src);
+  });
 });
