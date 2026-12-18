@@ -126,6 +126,7 @@ export const STRINGS = {
     de: 'Bildvorschau im Vollbild', en: 'Fullscreen image preview', uk: 'Перегляд зображення на весь екран', ru: 'Просмотр изображения на весь экран',
   },
   'fullscreenModal.close': { de: 'Vorschau schließen', en: 'Close preview', uk: 'Закрити перегляд', ru: 'Закрыть просмотр' },
+  'fullscreenModal.original': { de: 'Originaldatei öffnen', en: 'Open the original', uk: 'Відкрити оригінал', ru: 'Открыть оригинал' },
   'fullscreenModal.prevProject': {
     de: 'Vorheriges Projekt: {title}', en: 'Previous project: {title}', uk: 'Попередній проєкт: {title}', ru: 'Предыдущий проект: {title}',
   },

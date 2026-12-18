@@ -70,35 +70,68 @@ button {
 .fullscreen-modal-overlay {
   position: fixed;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* Nav chevrons are pinned to the viewport edges (see `.fullscreen-modal-nav`)
-     rather than laid out in this row, so this padding is what keeps a wide
-     photo from rendering underneath them. */
-  padding: 2rem clamp(4rem, 9vw, 6rem);
+  overflow: hidden;
   background: rgba(0, 0, 0, 0.85);
-  /* The image is sized off its own width, never squeezed to fit the
-     viewport's height — see `.fullscreen-modal-image`. When that leaves it
-     taller than the viewport, this is what lets the visitor reach the rest
-     of it instead of losing it off both edges. */
-  overflow-y: auto;
+  /* Every gesture over the viewer is the viewer's: the page under it neither
+     scrolls nor zooms. */
+  touch-action: none;
+  overscroll-behavior: contain;
+  outline: none;
 }
 
 .fullscreen-modal-figure {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.9rem;
-  min-width: 0;
-  max-width: min(100%, 76rem);
-  margin: auto 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  margin: 0;
+}
+
+/* The whole window above the caption, so a zoomed photo has all of it. The
+   padding is the room a photo shown whole leaves: the nav chevrons and the
+   corner buttons are pinned to the viewport edges rather than laid out beside
+   it, and the sides here are what keep a wide photo from rendering underneath
+   them. A grid, not a flex line: there the photo's box keeps the file's
+   proportions, which is the box `pictureZoom.js` counts by. */
+.fullscreen-modal-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  min-height: 0;
+  padding: 2rem max(clamp(4rem, 9vw, 6rem), (100% - 76rem) / 2) 0;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .fullscreen-modal-image {
   display: block;
   max-width: 100%;
-  object-fit: contain;
+  max-height: 100%;
+  transform-origin: 0 0;
+  cursor: zoom-in;
+}
+
+.is-zoomed .fullscreen-modal-stage,
+.is-zoomed .fullscreen-modal-image {
+  cursor: grab;
+}
+
+.is-zoomed .fullscreen-modal-stage:active,
+.is-zoomed .fullscreen-modal-stage:active .fullscreen-modal-image {
+  cursor: grabbing;
+}
+
+/* Only a double press and the keys glide: the wheel, a pinch and a drag follow
+   the hand. */
+.fullscreen-modal-image.is-gliding {
+  transition: transform 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen-modal-image.is-gliding { transition: none; }
 }
 
 .fullscreen-modal-caption {
@@ -106,7 +139,9 @@ button {
   align-items: baseline;
   flex-wrap: wrap;
   justify-content: center;
+  justify-self: center;
   gap: 0 0.9rem;
+  padding: 0.9rem 1rem 1.5rem;
   color: var(--ink, #ECE1C8);
   text-align: center;
 }
@@ -130,18 +165,37 @@ button {
   color: var(--muted, #d0b895);
 }
 
-.fullscreen-modal-close {
+/* One under the other: side by side they would reach past the stage's padding
+   and stand on the photo's corner. */
+.fullscreen-modal-close,
+.fullscreen-modal-original {
   position: fixed;
-  top: 1.25rem;
-  right: 1.5rem;
+  z-index: 1;
+  right: clamp(0.75rem, 3vw, 1.5rem);
+  display: grid;
+  place-items: center;
   width: 2.5rem;
   height: 2.5rem;
+  padding: 0;
   border: none;
   background: transparent;
   color: #fff;
+  cursor: pointer;
+}
+
+.fullscreen-modal-close {
+  top: 1.25rem;
   font-size: 2rem;
   line-height: 1;
-  cursor: pointer;
+}
+
+.fullscreen-modal-original {
+  top: 3.9rem;
+}
+
+.fullscreen-modal-close:hover,
+.fullscreen-modal-original:hover {
+  color: var(--glow, #ffb454);
 }
 
 /* Pinned to the viewport edge, not laid out beside the figure — a wide photo
@@ -152,6 +206,7 @@ button {
    the photo's width and whether the project-title label is present. */
 .fullscreen-modal-nav {
   position: fixed;
+  z-index: 1;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
@@ -202,6 +257,19 @@ button {
 
 .fullscreen-modal-nav:hover .fullscreen-modal-nav-label {
   color: var(--ink, #ECE1C8);
+}
+
+/* A zoomed photo runs under the controls, and a white screenshot would swallow
+   their white marks. */
+.is-zoomed .fullscreen-modal-close,
+.is-zoomed .fullscreen-modal-original,
+.is-zoomed .fullscreen-modal-nav,
+.is-zoomed .fullscreen-modal-nav-label {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.is-zoomed .fullscreen-modal-nav-label {
+  padding: 0.2rem 0.4rem;
 }
 
 /* ── The language rotary ─────────────────────────────────────────────────────

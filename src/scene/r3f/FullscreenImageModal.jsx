@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { LAYERS } from '../layers.js';
 import { SLIDES, localized } from '../../decks/projects.js';
 import { useLocale, useT } from '../../i18n/LocaleContext.jsx';
+import { ExternalIcon } from '../../ui/icons.jsx';
+import usePictureZoom from './usePictureZoom.js';
 
 const FOCUSABLE_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -19,36 +21,54 @@ const FOCUSABLE_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:
 // project lands on the first shot of the next, and a bare chevron there reads
 // as "one more of these" when it is actually "somewhere else entirely". The
 // neighbour's own title on the button is what tells you before you press it.
-export default function FullscreenImageModal({
-  open, page, onClose, onPrev, onNext,
+export default function FullscreenImageModal({ open, page, ...actions }) {
+  const slide = open ? SLIDES[page] : null;
+  return slide ? <Viewer slide={slide} page={page} {...actions} /> : null;
+}
+
+// Mounted for exactly as long as the modal is open.
+function Viewer({
+  slide, page, onClose, onPrev, onNext,
 }) {
   const { locale } = useLocale();
   const t = useT();
-  const slide = open ? SLIDES[page] ?? null : null;
   const dialogRef = useRef(null);
+  const stageRef = useRef(null);
   const closeButtonRef = useRef(null);
-  const openedFromRef = useRef(null);
+  const pressedRef = useRef(null);
+  const zoom = usePictureZoom(dialogRef, stageRef, {
+    onTurn: (step) => (step === 1 ? onNext : onPrev)(),
+    onClose,
+  });
+  const { reset, onKeyDown: zoomKey } = zoom;
 
   // Focus moves in on open and comes back out on close — the trigger is a
   // click on a mesh inside the R3F canvas, not a focusable DOM element, so
   // whatever had focus before (usually `body`) is what "back" means here.
   useEffect(() => {
-    if (!slide) return undefined;
-    openedFromRef.current = document.activeElement;
+    const target = document.activeElement;
     closeButtonRef.current?.focus();
     return () => {
-      const target = openedFromRef.current;
       if (target instanceof HTMLElement && document.contains(target)) target.focus();
     };
-  }, [slide]);
+  }, []);
+
+  // Before paint, so the next shot is never seen through the last one's zoom.
+  useLayoutEffect(() => reset(), [page, reset]);
+
+  // PREV and NEXT leave the tree at either end of the archive, and take the
+  // focus with them if they had it.
+  useEffect(() => {
+    if (!dialogRef.current.contains(document.activeElement)) closeButtonRef.current?.focus();
+  }, [page]);
 
   useEffect(() => {
-    if (!slide) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         onClose();
         return;
       }
+      if (zoomKey(e)) return;
       if (e.key === 'ArrowLeft') {
         onPrev();
         return;
@@ -62,23 +82,21 @@ export default function FullscreenImageModal({
       // focusable elements, wrapping at either end rather than escaping to
       // whatever the background left focusable — see NAM-19 for why the
       // background needs its own answer to that too.
-      const focusable = Array.from(dialogRef.current?.querySelectorAll(FOCUSABLE_SELECTOR) ?? []);
-      if (focusable.length === 0) return;
+      const focusable = Array.from(dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR));
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === dialogRef.current)) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && at === last) {
         e.preventDefault();
         first.focus();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [slide, onClose, onPrev, onNext]);
-
-  if (!slide) return null;
+  }, [zoomKey, onClose, onPrev, onNext]);
 
   const prevSlide = page > 0 ? SLIDES[page - 1] : null;
   const nextSlide = page < SLIDES.length - 1 ? SLIDES[page + 1] : null;
@@ -86,24 +104,37 @@ export default function FullscreenImageModal({
   const nextIsProject = !!nextSlide && nextSlide.project !== slide.project;
   const caption = localized(slide.caption, slide.captionI18n, locale);
 
+  // `tabIndex` on the dialog is for Safari, which gives a pressed button no
+  // focus and would drop it to the page.
   return (
     <div
       ref={dialogRef}
-      className="fullscreen-modal-overlay"
+      className={`fullscreen-modal-overlay${zoom.zoomed ? ' is-zoomed' : ''}`}
       style={{ zIndex: LAYERS.fullscreenImage }}
       role="dialog"
       aria-modal="true"
       aria-label={t('fullscreenModal.ariaLabel')}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      tabIndex={-1}
     >
       <button
         ref={closeButtonRef}
+        type="button"
         className="fullscreen-modal-close"
         onClick={onClose}
         aria-label={t('fullscreenModal.close')}
       >
         ×
       </button>
+      <a
+        className="fullscreen-modal-original"
+        href={slide.src}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={t('fullscreenModal.original')}
+        title={t('fullscreenModal.original')}
+      >
+        <ExternalIcon />
+      </a>
 
       {prevSlide && (
         <button
@@ -117,8 +148,28 @@ export default function FullscreenImageModal({
         </button>
       )}
 
-      <figure className="fullscreen-modal-figure">
-        <img src={slide.src} alt={caption || slide.title} className="fullscreen-modal-image" />
+      {/* The figure's own ground is the strip either side of the caption; the
+          stage answers for the rest. Both ends of the press are asked for, so
+          selecting the caption and letting go beside it closes nothing. */}
+      <figure
+        className="fullscreen-modal-figure"
+        onPointerDown={(e) => { pressedRef.current = e.target; }}
+        onClick={(e) => {
+          if (e.target !== e.currentTarget || pressedRef.current !== e.currentTarget) return;
+          if (zoom.zoomed) reset(true);
+          else onClose();
+        }}
+      >
+        <div ref={stageRef} className="fullscreen-modal-stage" {...zoom.hands}>
+          <img
+            key={slide.src}
+            src={slide.src}
+            alt={caption || slide.title}
+            className={`fullscreen-modal-image${zoom.glide ? ' is-gliding' : ''}`}
+            style={{ transform: zoom.transform }}
+            draggable={false}
+          />
+        </div>
         <figcaption className="fullscreen-modal-caption">
           <span className="fullscreen-modal-title">{slide.title}</span>
           {caption && <span className="fullscreen-modal-caption-text">{caption}</span>}
