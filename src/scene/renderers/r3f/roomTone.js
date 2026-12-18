@@ -33,7 +33,8 @@
 //   - `#define toneMappingExposure roomExposure`, right after three's own
 //     declaration, so all six of its curve functions read our exposure instead;
 //   - a `roomToneMapping()` dispatcher appended to the same chunk, branching on
-//     an integer uniform over the curves three has already defined above it;
+//     an integer uniform over the curves three has already defined above it —
+//     all of them under the debug panel, only the rooms' own in production;
 //   - `tonemapping_fragment` calls that dispatcher.
 //
 // The renderer is then left on any non-`NoToneMapping` value purely so three
@@ -107,15 +108,37 @@ uniform float roomChroma;
 // `NoToneMapping` means in three and a knob labelled "none" should not quietly
 // keep applying half of something — the chroma stage still runs, since it is a
 // grade rather than part of the curve.
-const DISPATCHER = `
+/** three's own function for each curve; `none` has none. */
+const CURVE_FUNCTIONS = {
+  linear: 'LinearToneMapping',
+  reinhard: 'ReinhardToneMapping',
+  cineon: 'CineonToneMapping',
+  aces: 'ACESFilmicToneMapping',
+  agx: 'AgXToneMapping',
+  neutral: 'NeutralToneMapping',
+};
+
+/** Every curve, with `none` last so that it is what an unknown id falls to. */
+const ALL_CURVES = [...Object.keys(CURVE_FUNCTIONS), 'none'];
+
+/**
+ * The GLSL that grades a fragment, holding only the curves it is asked for.
+ *
+ * Each one is paid for in every program of the scene: with all six compiled in,
+ * the dispatcher was about a fifth of what a standard material costs to link.
+ * The last curve is the fallthrough, so one curve means no branch.
+ *
+ * @param {readonly string[]} curves names out of `TONE_CURVE_IDS`
+ */
+export function toneDispatcher(curves) {
+  const names = [...new Set(curves)];
+  const graded = (name) => (CURVE_FUNCTIONS[name] ? `${CURVE_FUNCTIONS[name]}( color )` : 'color');
+  const branches = names.slice(0, -1)
+    .map((name) => `	if ( roomToneCurve == ${TONE_CURVE_IDS[name]} ) return ${graded(name)};\n`)
+    .join('');
+  return `
 vec3 roomToneCurveOf( vec3 color ) {
-	if ( roomToneCurve == 1 ) return LinearToneMapping( color );
-	if ( roomToneCurve == 2 ) return ReinhardToneMapping( color );
-	if ( roomToneCurve == 3 ) return CineonToneMapping( color );
-	if ( roomToneCurve == 4 ) return ACESFilmicToneMapping( color );
-	if ( roomToneCurve == 5 ) return AgXToneMapping( color );
-	if ( roomToneCurve == 6 ) return NeutralToneMapping( color );
-	return color;
+${branches}	return ${graded(names.at(-1))};
 }
 
 vec3 roomToneMapping( vec3 color ) {
@@ -124,6 +147,7 @@ vec3 roomToneMapping( vec3 color ) {
 	return max( vec3( 0.0 ), mix( vec3( grey ), mapped, roomChroma ) );
 }
 `;
+}
 
 const CALL = /gl_FragColor\.rgb = toneMapping\( gl_FragColor\.rgb \);/;
 
@@ -133,10 +157,12 @@ let installed = false;
  * Applies the patch. Idempotent, and called for its side effect before any
  * material can compile — see `SceneCanvas`.
  *
+ * @param {readonly string[]} [curves] the curves a room can be set to. All of
+ *   them by default, which is what the bench needs to switch without relinking.
  * @returns {boolean} whether it took. A caller that ignores this gets a scene
  *   graded by the renderer's global curve, which looks plausible and is wrong.
  */
-export function installRoomTone() {
+export function installRoomTone(curves = ALL_CURVES) {
   if (installed) return true;
   installed = true;
 
@@ -153,7 +179,7 @@ export function installRoomTone() {
     return false;
   }
 
-  ShaderChunk.tonemapping_pars_fragment = pars.replace(EXPOSURE_DECL, ROOM_UNIFORMS) + DISPATCHER;
+  ShaderChunk.tonemapping_pars_fragment = pars.replace(EXPOSURE_DECL, ROOM_UNIFORMS) + toneDispatcher(curves);
   ShaderChunk.tonemapping_fragment = frag.replace(CALL, 'gl_FragColor.rgb = roomToneMapping( gl_FragColor.rgb );');
   return true;
 }

@@ -2,23 +2,30 @@ import { useLayoutEffect } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { LinearToneMapping } from 'three';
 import { cameraProps } from './camera.js';
-import { TONE_CURVES, roomLight, useLightTuning } from './tuning.js';
+import { LIGHT_DEFAULTS, TONE_CURVES, roomLight, useLightTuning } from './tuning.js';
 import { installSoftLight, wrapUniforms } from './softLight.js';
 import { installRoomTone, toneUniforms } from './roomTone.js';
 import { installRoomLights } from './roomLights.js';
+import { installFilledSlots } from './filledSlots.js';
 import { registerCanvas } from './frames.js';
 import { DEBUG_PANEL } from '../../effects/quality.js';
 
-// All three before anything can compile a material. `softLight` gives the
+// All four before anything can compile a material. `softLight` gives the
 // fittings a soft terminator — without it they sit in the plane of nearly
 // everything they light and reach none of it — `roomTone` moves the tone curve
 // out of the renderer and into each material, which is what lets the two rooms
 // be graded apart at all, and `roomLights` is the masonry between them: three's
 // light layers test against the camera rather than the receiver, so until this
 // patch every fitting in the shaft was lighting the landing through the wall.
+// `filledSlots` is about the boot rather than the picture: it keeps materials
+// from splitting into a program per combination of maps.
 installSoftLight();
-installRoomTone();
+// The curve is a knob only where there is a panel to turn it on.
+installRoomTone(DEBUG_PANEL
+  ? undefined
+  : ['shaft', 'landing'].map((room) => roomLight(LIGHT_DEFAULTS, room).toneCurve));
 installRoomLights();
+installFilledSlots();
 
 // One of the scene's two WebGL layers. Two, and not one, because the decks are
 // *inside* this scene rather than laid over it: they sit on the landing, behind

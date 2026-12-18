@@ -6,32 +6,10 @@ import { roomEnvMap } from './roomEnv.js';
 import { roomLight, useLightTuning } from './tuning.js';
 
 /**
- * Tells three that this material's `map` is not the one its shader was built
- * with. Answers whether it had to.
- *
- * Split out of the traverse below because it is the one rule in this file that
- * can be checked without a GPU, and it has already been got wrong twice by
- * being left to the call sites. See the note at its call site for what it is
- * for; the short version is that assigning a texture to a material is not the
- * same as telling three about it, and every grain in this scene is assigned
- * after the fact.
- *
- * @param {{ map?: unknown, needsUpdate?: boolean, userData: Record<string, unknown> }} material
- * @returns {boolean}
- */
-export function claimMap(material) {
-  const map = material.map ?? null;
-  if (material.userData.mapAt === map) return false;
-  material.userData.mapAt = map;
-  material.needsUpdate = true;
-  return true;
-}
-
-/**
  * Which lamps reach a surface, as one answer — the key `roomLights.js` binds a
  * material's mask to.
  *
- * Split out of the traverse for the same reason `claimMap` is: it is the rule
+ * Split out of the traverse so it can be checked without a GPU: it is the rule
  * in this file with the loudest failure and the quietest symptom. A key the
  * mask does not hold binds nothing, an unbound mask is zeros, and a lit
  * material with a zeroed mask renders black.
@@ -56,6 +34,22 @@ export function litKey(room, alsoLit, litBy) {
   if (litBy && LAYER_OF[litBy] !== undefined) return litBy;
   if (alsoLit && LAYER_OF[alsoLit] !== undefined && alsoLit !== room) return 'both';
   return room;
+}
+
+/**
+ * The colour a material gives back to the room's bounce.
+ *
+ * Normally its colour as the traverse first found it, which for a fitting is
+ * the colour *before* its grain landed and lifted it: the levels were dialled
+ * against that. The big planes follow the lifted colour instead, and say so
+ * with `liveAlbedo`.
+ *
+ * @param {{ color: Color, userData: Record<string, any> }} material
+ * @returns {Color}
+ */
+export function bounceAlbedo(material) {
+  if (material.userData.liveAlbedo) return material.color;
+  return (material.userData.albedo ??= material.color.clone());
 }
 
 /**
@@ -260,31 +254,6 @@ function Room({ room, visible = true, children }) {
           }
           material.envMapIntensity = env ?? 1;
         }
-        // **A map that arrives late is a map three never hears about.** R3F
-        // writes a changed prop straight onto the material and never touches
-        // `needsUpdate`; three keys its program on which maps a material
-        // carries and only re-reads that when the flag says so. Every grain in
-        // this scene is baked asynchronously and lands a commit or two after
-        // the material it belongs to was made, so the texture ends up on the
-        // object and never in the shader. Measured on 2026-09-03: 42 materials
-        // across the two canvases holding a `map` whose own program had no
-        // `USE_MAP` in it — the astragals, the pendant's stem and globe, the
-        // valve rack's bottles.
-        //
-        // Everything that is not self-lit was being rescued by accident a few
-        // lines down: `emissiveMap` is set from the same texture and *that*
-        // sets the flag. The self-lit ones return before they reach it, which
-        // is exactly why the list was exactly the self-lit ones. So the flag is
-        // raised here instead, above the return, where it covers both.
-        //
-        // It is also the last of NBC-76's door hitches. Which program a
-        // material ended up with depended on whether its bake landed before or
-        // after its first draw: at boot it lands after, so the leaves compiled
-        // flat and the mapped program was never linked — and then a doorway
-        // mounted mid-ride was born with the bake already cached, wanted that
-        // program, and linked it on the frame its own leaves were parting. One
-        // state per material, one program, and `warmDraw` covers it.
-        claimMap(material);
         // A lamp's glass, a pilot light, a lit marquee: surfaces that are their
         // own source. Their emissive says something, and the ambience is not
         // entitled to overwrite it.
@@ -306,18 +275,10 @@ function Room({ room, visible = true, children }) {
         // grain normalised to a mean of one, so this changes contrast and not
         // level. See `surfaceMaterial.js`.
         //
-        // Assigned once. `emissiveMap` is in three's program cache key, so
-        // setting it on every commit would relink every shader in the room on
-        // every commit; the identity check is what keeps that to the first pass.
-        if (material.map && material.emissiveMap !== material.map) {
-          material.emissiveMap = material.map;
-          material.needsUpdate = true;
-        }
-        // The albedo is kept because this runs again on every commit, and by the
-        // second pass `material.color` is still the albedo but `emissive` is
-        // already a product of it — recomputing from the previous emissive would
-        // compound, and the scene would brighten a little on every render.
-        material.userData.albedo ??= material.color.clone();
+        // No `needsUpdate`, and no check whether there is a map yet: an empty
+        // slot reads as a white texel and the program samples it either way,
+        // see `filledSlots.js`.
+        material.emissiveMap = material.map;
         // **And the bounce has a colour of its own.** `albedo × scalar` is the
         // one thing a shadow in this scene could not have: every unlit face came
         // out as its own albedo, so a shadow was never anything but a darker
@@ -331,7 +292,7 @@ function Room({ room, visible = true, children }) {
         //
         // White leaves this exactly as it was, so the knob has a defensible
         // no-op and the two rooms can disagree about it.
-        material.emissive.copy(material.userData.albedo)
+        material.emissive.copy(bounceAlbedo(material))
           .multiplyScalar(ambient)
           .multiply(bounceColour);
       }

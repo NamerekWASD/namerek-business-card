@@ -20,10 +20,8 @@ import { useLightTuning } from './tuning.js';
  *
  * **Two bakes, one arrival.** The grain also serves as a roughness field — the
  * thing that turns the environment map's reflection into wear rather than a
- * uniform sheen — and the two are awaited together on purpose. Resolved apart,
- * they would land in two commits, and the second one changes the material's
- * shader program: a visible relink of every surface in the scene, a frame after
- * it already settled.
+ * uniform sheen — and the two are awaited together so that a surface settles in
+ * one commit rather than visibly changing twice.
  *
  * @param {Surface} s @param {number} w @param {number} h @param {Shade} [shade]
  */
@@ -61,17 +59,6 @@ export default function useSurfaceMaterial(s, w, h, shade = 1) {
     return surfaceProps(s, shade, tile ? at(tile) : null, rough ? at(rough) : null);
   }, [s, w, h, shade, baked, tuning.grainScale]);
 }
-
-/**
- * What a `<meshStandardMaterial>` built from these props should be keyed on.
- *
- * Which maps a material carries is part of three's program cache key, so a map
- * arriving after the first frame has to remount the material rather than be
- * assigned into the one already compiled.
- *
- * @param {{ map?: unknown, roughnessMap?: unknown }} material
- */
-export const materialKey = (material) => `${material.map ? 'g' : ''}${material.roughnessMap ? 'r' : ''}` || 'flat';
 
 /**
  * The same thing for a fitting rather than a plane: a cage post, a rail, a

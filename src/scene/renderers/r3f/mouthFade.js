@@ -111,7 +111,7 @@ export function bindMouthFade(material, uniform) {
   // The materials exist before this runs — R3F built them on the commit this
   // effect is the tail of — and three only re-reads a material's program when
   // the flag says so. Without this the first draw compiles the unpatched
-  // program and keeps it. (The same lesson as `claimMap` in `Room.jsx`.)
+  // program and keeps it.
   material.needsUpdate = true;
 }
 

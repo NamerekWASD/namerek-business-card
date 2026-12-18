@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MeshStandardMaterial, ShaderChunk, SpriteMaterial } from 'three';
 import { installSoftLight } from './softLight.js';
-import { TONE_CURVE_IDS, installRoomTone, toneUniforms } from './roomTone.js';
+import { TONE_CURVE_IDS, installRoomTone, toneDispatcher, toneUniforms } from './roomTone.js';
 
 // Same reasoning as `softLight.test.js`: this is a string replacement against
 // somebody else's shader, and a replacement that stops matching fails silently.
@@ -28,6 +28,27 @@ describe('the per-room tone patch', () => {
       if (name === 'none') continue;
       expect(pars, name).toContain(`roomToneCurve == ${id}`);
     }
+  });
+
+  // Off the bench nobody can change the curve, so a production shader carries
+  // only the ones the two rooms are set to.
+  it('compiles only the curves it is given', () => {
+    const two = toneDispatcher(['cineon', 'agx']);
+    expect(two).toContain(`if ( roomToneCurve == ${TONE_CURVE_IDS.cineon} ) return CineonToneMapping( color );`);
+    expect(two).toContain('return AgXToneMapping( color );');
+    for (const other of ['Linear', 'Reinhard', 'ACESFilmic', 'Neutral']) {
+      expect(two, other).not.toContain(`${other}ToneMapping`);
+    }
+  });
+
+  it('does not branch at all when both rooms share a curve', () => {
+    const one = toneDispatcher(['agx', 'agx']);
+    expect(one).not.toContain('roomToneCurve ==');
+    expect(one).toContain('return AgXToneMapping( color );');
+  });
+
+  it('still returns the colour untouched for none', () => {
+    expect(toneDispatcher(['none'])).toContain('return color;');
   });
 
   // The chroma stage runs *after* the curve and clamps at zero. Both are load

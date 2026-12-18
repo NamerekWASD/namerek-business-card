@@ -9,7 +9,7 @@ import {
 import { SURFACES } from '../model/materials.js';
 import { Box, Panel } from '../renderers/r3f/Surface.jsx';
 import { surfaceProps } from '../renderers/r3f/surfaceMaterial.js';
-import { materialKey, useFittingMaterial } from '../renderers/r3f/useSurfaceMaterial.js';
+import { useFittingMaterial } from '../renderers/r3f/useSurfaceMaterial.js';
 import { worldY } from '../renderers/r3f/camera.js';
 import { doorLeafFace, gateLattice, hazardStripe } from '../renderers/r3f/patterns.js';
 import { MARK_RISE, MARK_SPAN, leafMark } from '../renderers/r3f/leafMark.js';
@@ -132,8 +132,8 @@ function DoorLeaf({ side, left, top, w, h, z, clip }) {
             its opening and has to stop existing where the frame stops hiding
             it, exactly as the CSS leaves are clipped by the frame they sit in */}
         <meshStandardMaterial
-          key={materialKey(plate)}
           {...plate}
+          userData-liveAlbedo
           clippingPlanes={clip ?? null}
         />
       </mesh>

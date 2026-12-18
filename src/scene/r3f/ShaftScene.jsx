@@ -12,7 +12,7 @@ import { LAMPS } from '../model/lighting.js';
 import { Panel } from '../renderers/r3f/Surface.jsx';
 import { grainOf } from '../renderers/r3f/surfaceMaterial.js';
 import {
-  materialKey, shadeProps, useFittingMaterial, useFittingShades,
+  shadeProps, useFittingMaterial, useFittingShades,
 } from '../renderers/r3f/useSurfaceMaterial.js';
 import { worldY } from '../renderers/r3f/camera.js';
 import SceneLights from './SceneLights.jsx';
@@ -972,12 +972,12 @@ function Counterweight({ vw, vh, pos, floorPx, ticker }) {
         {[-1, 1].map((s) => (
           <mesh key={s} position={[s * (CW_W - CW_STILE) / 2, worldY(height / 2), 0]}>
             <boxGeometry args={[CW_STILE, height, CW_D]} />
-            <meshStandardMaterial key={materialKey(steel)} {...steel} />
+            <meshStandardMaterial {...steel} userData-liveAlbedo />
           </mesh>
         ))}
         <mesh position={[0, worldY(height / 2), -CW_D / 2 + 4]}>
           <boxGeometry args={[plateW + 2, height, 8]} />
-          <meshStandardMaterial key={materialKey(steel)} {...steel} />
+          <meshStandardMaterial {...steel} userData-liveAlbedo />
         </mesh>
 
         {/* the crosshead the ropes terminate in, and the shoe the stack sits on */}
@@ -985,11 +985,11 @@ function Counterweight({ vw, vh, pos, floorPx, ticker }) {
           <boxGeometry args={[CW_W + 16, 17, 10]} />
           {/* NBC-69: the last flat member of the stack, taken off the same
               bake its slabs already carry rather than off the catalogue. */}
-          <meshStandardMaterial key={materialKey(steel)} {...shadeProps(steel, 1.05 / 1.4)} />
+          <meshStandardMaterial {...shadeProps(steel, 1.05 / 1.4)} userData-liveAlbedo />
         </mesh>
         <mesh position={[0, worldY(CW_HEAD / 2), 0]}>
           <boxGeometry args={[CW_W, CW_HEAD, CW_D]} />
-          <meshStandardMaterial key={materialKey(steel)} {...steel} />
+          <meshStandardMaterial {...steel} userData-liveAlbedo />
         </mesh>
 
         {/* the filler weights */}
