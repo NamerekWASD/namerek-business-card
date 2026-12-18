@@ -33,4 +33,9 @@ export default defineConfig({
   build: {
     target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14', 'ios14'],
   },
+  // Node 25+ defines its own `localStorage` global, undefined without
+  // `--localstorage-file`, and vitest then leaves jsdom's working one out.
+  test: {
+    execArgv: ['--no-experimental-webstorage'],
+  },
 })
