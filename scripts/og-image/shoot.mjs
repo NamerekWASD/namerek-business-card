@@ -22,9 +22,12 @@ const at = (path) => join(root, path);
 
 const OUT = at('public/og-image.jpg');
 const PORT = 4179;
-// The scene freezes the main thread for several seconds on arrival under
-// software GL, then runs its door intro; 20s leaves both behind with margin.
-const SETTLE_MS = 20_000;
+// Under software GL the boot screen stands for a minute or more, and a single
+// screenshot of the scene takes ~40s — past Playwright's default 30s.
+const SLOW_GL_TIMEOUT_MS = 180_000;
+// The door intro runs 2.2s once the boot screen goes; software GL draws it at
+// seconds a frame, so it gets a wide margin.
+const DOORS_MS = 20_000;
 
 const html = await readFile(at('index.html'), 'utf8');
 const meta = (property) => {
@@ -50,14 +53,21 @@ try {
     locale: 'de-DE',
   });
   await site.goto(`http://localhost:${PORT}/?scene`);
-  await site.waitForTimeout(SETTLE_MS);
+  // Attached first: before React mounts it, the screen is "gone" as well.
+  const boot = site.locator('[data-boot="screen"]');
+  await boot.waitFor({ state: 'attached', timeout: SLOW_GL_TIMEOUT_MS });
+  await boot.waitFor({ state: 'detached', timeout: SLOW_GL_TIMEOUT_MS });
+  await site.waitForTimeout(DOORS_MS);
   // The build-status screen drops whole fields now and then, and a shot taken
   // in one shows it black. A lit screen is the most detailed frame of the
   // series, so the largest PNG is the one to keep. 4:3 from the middle: the
   // cage gates stay in at the edges, the content is drawn larger.
   let shot = Buffer.alloc(0);
   for (let i = 0; i < 5; i++) {
-    const next = await site.screenshot({ clip: { x: 120, y: 0, width: 1200, height: 900 } });
+    const next = await site.screenshot({
+      clip: { x: 120, y: 0, width: 1200, height: 900 },
+      timeout: SLOW_GL_TIMEOUT_MS,
+    });
     if (next.length > shot.length) shot = next;
     await site.waitForTimeout(700);
   }
