@@ -520,7 +520,7 @@ function Cage({ vw, vh }) {
 }
 
 function NearScene({
-  vw, vh, pos, floorPx, deck, intro, ticker, ride, settling, dim = 1, onSettle,
+  vw, vh, pos, floorPx, deck, intro, ticker, ride, dim = 1, onSettle, join,
 }) {
   return (
     <>
@@ -557,7 +557,7 @@ function NearScene({
         </AlsoLit>
       </Room>
       {/* last, for the same reason it is last in `ShaftScene` */}
-      <CanvasBoot name="near" onSettle={onSettle} again={settling} />
+      <CanvasBoot name="near" join={join} />
     </>
   );
 }

@@ -28,16 +28,29 @@
 // for.
 
 /**
- * One draw that reaches everything visible, culled or not.
+ * One draw that reaches everything visible, culled or not — or, given `only`,
+ * just those objects. The rest are taken off every layer rather than hidden:
+ * `visible` would take their children with them.
  *
  * @param {{ render: (scene: unknown, camera: unknown) => void }} gl
  * @param {{ traverse: (fn: (o: any) => void) => void }} scene
  * @param {unknown} camera
+ * @param {Set<unknown> | null} [only]
  */
-export function warmDraw(gl, scene, camera) {
+export function warmDraw(gl, scene, camera, only = null) {
   /** @type {any[]} */
   const forced = [];
+  /** @type {[any, number][]} */
+  const masked = [];
   scene.traverse((o) => {
+    if (only && !only.has(o)) {
+      // A light off its layers would leave the count every program is built on.
+      if (o.layers && !o.isLight) {
+        masked.push([o, o.layers.mask]);
+        o.layers.mask = 0;
+      }
+      return;
+    }
     if (o.frustumCulled) {
       o.frustumCulled = false;
       forced.push(o);
@@ -52,6 +65,7 @@ export function warmDraw(gl, scene, camera) {
     // Restored before anything else can draw: a scene left uncullable pays for
     // three landings nobody is looking at on every frame of every ride.
     for (const o of forced) o.frustumCulled = true;
+    for (const [o, mask] of masked) o.layers.mask = mask;
   }
 }
 

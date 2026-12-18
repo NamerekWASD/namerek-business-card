@@ -4,11 +4,10 @@ import { DECKS } from '../lift/decks.js';
 // an old lift's doors, with a needle that rides from floor to floor while the
 // scene loads behind it.
 //
-// The needle is a CSS animation on purpose. The boot is the stretch of time in
-// which the main thread is busiest — shader links, image decodes, the warm draw
-// — and the gears this replaced were turned from `requestAnimationFrame`, so
-// they stood still for exactly as long as they were needed. A `transform`
-// keyframe runs on the compositor and keeps moving while script is blocked.
+// Each ride is one CSS transition on `transform`, started from script and then
+// left alone: the boot is when the main thread is busiest, and a transition runs
+// on the compositor while script is blocked. What can still freeze it is the GPU
+// itself, so the GPU works only while the needle stands — see `stops.js`.
 
 /** The artwork's own coordinates, and the needle's pivot inside them. */
 export const VIEW_W = 400;
@@ -38,42 +37,24 @@ export const STOPS = DECKS.map((deck, i) => ({
 /** Where the needle rests: the ground floor, which is where the doors open. */
 export const HOME_DEG = STOPS[0].deg;
 
-/** One full round trip of the needle. */
-export const RIDE_MS = 5600;
-
-// The shape of a round trip, in relative time: up a floor at a time with a stop
-// at each, then express back down. The stops are what make it a lift and not a
-// metronome.
-const DWELL = 0.08;
-const STEP = 0.12;
-const EXPRESS = 0.22;
+// Up a floor at a time, then express back down. Short on purpose: nothing loads
+// while the needle moves, so every one of these is added to the wait.
+export const STEP_MS = 320;
+export const EXPRESS_MS = 520;
 
 // A travel that runs a hair past the mark and swings back: a needle on a
 // spring, not a pointer drawn on a screen.
-const TRAVEL_EASE = 'cubic-bezier(0.5, 0, 0.25, 1.22)';
+export const TRAVEL_EASE = 'cubic-bezier(0.5, 0, 0.25, 1.22)';
 
 /**
- * The needle's round trip as a `@keyframes` block.
+ * The ride out of a floor: where it goes and how.
  *
- * @param {string} name the animation name
- * @returns {string}
+ * @param {number} from index into `STOPS`
+ * @returns {{ to: number, deg: number, ms: number, ease: string }}
  */
-export function needleKeyframes(name) {
-  /** @type {{ deg: number, span: number, ease: string }[]} */
-  const legs = [];
-  STOPS.forEach((stop, i) => {
-    legs.push({ deg: stop.deg, span: DWELL, ease: 'linear' });
-    const last = i === STOPS.length - 1;
-    legs.push({ deg: stop.deg, span: last ? EXPRESS : STEP, ease: last ? 'ease-in-out' : TRAVEL_EASE });
-  });
-  const total = legs.reduce((a, l) => a + l.span, 0);
-
-  let at = 0;
-  const frames = legs.map((leg) => {
-    const pct = (at / total) * 100;
-    at += leg.span;
-    return `${+pct.toFixed(3)}% { transform: rotate(${leg.deg}deg); animation-timing-function: ${leg.ease}; }`;
-  });
-  frames.push(`100% { transform: rotate(${HOME_DEG}deg); }`);
-  return `@keyframes ${name} {\n  ${frames.join('\n  ')}\n}`;
+export function rideFrom(from) {
+  const to = (from + 1) % STOPS.length;
+  return to === 0
+    ? { to, deg: STOPS[to].deg, ms: EXPRESS_MS, ease: 'ease-in-out' }
+    : { to, deg: STOPS[to].deg, ms: STEP_MS, ease: TRAVEL_EASE };
 }

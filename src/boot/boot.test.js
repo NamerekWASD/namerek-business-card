@@ -23,6 +23,13 @@ describe('the progress figure', () => {
     expect(compiles).toBeGreaterThan(downloads);
   });
 
+  it('counts the part of a canvas that is done, and no more than all of it', () => {
+    const half = fractionDone(['fonts'], BOOT_JOBS, { shaft: 0.5 });
+    expect(half).toBeGreaterThan(fractionDone(['fonts']));
+    expect(half).toBeLessThan(fractionDone(['fonts', 'shaft']));
+    expect(fractionDone(['shaft'], BOOT_JOBS, { shaft: 0.5 })).toBe(fractionDone(['shaft']));
+  });
+
   it('ignores a name it does not know rather than throwing', () => {
     // `settle` is called from inside two canvases and a warm-up, and a typo
     // there should cost a lamp, not the whole first impression.

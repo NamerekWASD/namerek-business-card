@@ -49,4 +49,15 @@ describe('the warm draw', () => {
     expect(() => warmDraw(gl, scene, {})).not.toThrow();
     expect(mesh.frustumCulled).toBe(true);
   });
+
+  it('draws a slice alone, and puts every layer mask back', () => {
+    const on = { isMesh: true, frustumCulled: true, layers: { mask: 2 } };
+    const off = { isMesh: true, frustumCulled: true, layers: { mask: 4 } };
+    const lamp = { isLight: true, layers: { mask: 8 } };
+    const seen = [];
+    const gl = { render: () => seen.push([on.layers.mask, off.layers.mask, lamp.layers.mask]) };
+    warmDraw(gl, fakeScene([on, off, lamp]), {}, new Set([on]));
+    expect(seen).toEqual([[2, 0, 8]]);
+    expect([on, off, lamp].map((o) => o.layers.mask)).toEqual([2, 4, 8]);
+  });
 });

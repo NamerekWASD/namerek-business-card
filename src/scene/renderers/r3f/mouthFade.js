@@ -80,6 +80,13 @@ function fadeShader(shader, uniform) {
 }
 
 /**
+ * The materials already bound. Kept here and not as a flag in `userData`: a box
+ * face is given a fresh `userData` object on every commit, and R3F puts it in
+ * place of the old one, flag and all.
+ */
+const bound = new WeakSet();
+
+/**
  * Bind one material to the ramp.
  *
  * It does **not** assign `onBeforeCompile`, it wraps whatever is already there.
@@ -96,8 +103,8 @@ function fadeShader(shader, uniform) {
  * @param {{ value: [number, number] }} uniform
  */
 export function bindMouthFade(material, uniform) {
-  if (material.userData.mouthFade) return;
-  material.userData.mouthFade = true;
+  if (bound.has(material)) return;
+  bound.add(material);
   const inherited = material.onBeforeCompile;
   material.onBeforeCompile = function mouthFadeCompile(shader, renderer) {
     inherited.call(this, shader, renderer);

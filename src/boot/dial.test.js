@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DECKS } from '../lift/decks.js';
-import { HOME_DEG, STOPS, needleKeyframes } from './dial.js';
-
-// The floor indicator's needle is driven by a CSS animation, not by script: the
-// boot is exactly when the main thread is busy compiling the scene, and a
-// needle moved from `requestAnimationFrame` froze for the whole of it. What is
-// pinned here is the stylesheet that animation is built from.
-
-/** Every `NN% { transform: rotate(Xdeg) }` in a keyframes block, in order. */
-function frames(css) {
-  return [...css.matchAll(/([\d.]+)%\s*\{\s*transform:\s*rotate\((-?[\d.]+)deg\)/g)]
-    .map(([, pct, deg]) => ({ pct: Number(pct), deg: Number(deg) }));
-}
+import { EXPRESS_MS, HOME_DEG, STEP_MS, STOPS, rideFrom } from './dial.js';
 
 describe('the dial', () => {
   it('marks every floor of the building, ground floor first', () => {
@@ -26,29 +15,21 @@ describe('the dial', () => {
   });
 });
 
-describe('the needle keyframes', () => {
-  const css = needleKeyframes('n');
-  const f = frames(css);
-
-  it('is one named keyframes block', () => {
-    expect(css).toMatch(/^@keyframes n\s*\{/);
+describe('the rides', () => {
+  it('call at every floor in turn and come back to the ground', () => {
+    const called = [];
+    let at = 0;
+    for (let i = 0; i < STOPS.length; i += 1) {
+      const ride = rideFrom(at);
+      expect(ride.deg).toBe(STOPS[ride.to].deg);
+      called.push(ride.to);
+      at = ride.to;
+    }
+    expect(called).toEqual([...STOPS.keys()].slice(1).concat(0));
   });
 
-  it('starts and ends on the ground floor, so the loop has no seam', () => {
-    expect(f[0]).toEqual({ pct: 0, deg: HOME_DEG });
-    expect(f[f.length - 1]).toEqual({ pct: 100, deg: HOME_DEG });
-  });
-
-  it('only ever rests on a floor, and rests on every one of them', () => {
-    // A lift stops at floors. Two consecutive frames with the same angle are a
-    // dwell, and every dwell has to be on a mark.
-    const marks = new Set(STOPS.map((s) => s.deg));
-    const dwells = f.filter((x, i) => i > 0 && x.deg === f[i - 1].deg).map((x) => x.deg);
-    for (const d of dwells) expect(marks.has(d)).toBe(true);
-    expect(new Set(dwells)).toEqual(marks);
-  });
-
-  it('runs forward in time', () => {
-    for (let i = 1; i < f.length; i += 1) expect(f[i].pct).toBeGreaterThan(f[i - 1].pct);
+  it('take one floor at a time up and the whole building down', () => {
+    expect(rideFrom(0).ms).toBe(STEP_MS);
+    expect(rideFrom(STOPS.length - 1).ms).toBe(EXPRESS_MS);
   });
 });

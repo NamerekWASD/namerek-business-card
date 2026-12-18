@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import BootScreen from './BootScreen.jsx';
 import { BOOT_LAMPS } from './plan.js';
-import { HOME_DEG } from './dial.js';
+import { HOME_DEG, STEP_MS, STOPS } from './dial.js';
 
 /** @type {FrameRequestCallback[]} */
 let queued = [];
@@ -36,14 +36,41 @@ afterEach(() => {
 });
 
 describe('the floor indicator', () => {
-  it('moves its needle by a CSS animation and never writes it from a frame', () => {
+  it('stands at the ground floor until it is told to ride, whatever the frames do', () => {
     const { container } = render(<BootScreen screen={screen()} />);
     const needle = container.querySelector('[data-boot="needle"]');
-    expect(needle.classList.contains('boot-ride')).toBe(true);
-    expect(container.querySelector('style').textContent).toMatch(/\.boot-ride\s*\{[^}]*animation:\s*boot-needle/);
+    expect(needle.style.transform).toBe(`rotate(${HOME_DEG}deg)`);
     const before = needle.getAttribute('style');
     act(() => runFrames(30));
     expect(needle.getAttribute('style')).toBe(before);
+  });
+
+  it('rides to the next floor by one transition, and says when it is there', async () => {
+    const s = screen();
+    const { container } = render(<BootScreen screen={s} />);
+    const needle = container.querySelector('[data-boot="needle"]');
+    let land;
+    needle.getAnimations = () => [{ finished: new Promise((r) => { land = r; }) }];
+    let there = false;
+    const ride = s.ride().then(() => { there = true; });
+    expect(needle.style.transform).toBe(`rotate(${STOPS[1].deg}deg)`);
+    expect(needle.style.transition).toContain(`${STEP_MS}ms`);
+    // Past the ride's own length and still not landed: a compositor that starts
+    // late finishes late, and the GPU has to wait for it.
+    await new Promise((r) => { setTimeout(r, STEP_MS + 60); });
+    expect(there).toBe(false);
+    land();
+    await ride;
+    expect(there).toBe(true);
+  });
+
+  it('does not ride for a visitor who asked for no motion', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const s = screen();
+    const { container } = render(<BootScreen screen={s} />);
+    await s.ride();
+    expect(container.querySelector('[data-boot="needle"]').style.transform)
+      .toBe(`rotate(${HOME_DEG}deg)`);
   });
 
   it('lights a lamp for each share of the work that has reported', () => {
@@ -67,7 +94,6 @@ describe('the floor indicator', () => {
     s.phase = 'arrive';
     rerender(<BootScreen screen={s} />);
     const needle = container.querySelector('[data-boot="needle"]');
-    expect(needle.classList.contains('boot-ride')).toBe(false);
     expect(needle.style.transform).toBe(`rotate(${HOME_DEG}deg)`);
   });
 

@@ -14,7 +14,8 @@ import { settledMark } from '../renderers/r3f/screenMark.js';
 // frame — see `settledMark`.
 //
 // This used to be the *whole* barrier, and it used to also wait on a 6.6 MB
-// model that nothing was drawing any more. Now it is two jobs out of five, reported separately so the gears move twice rather than
+// model that nothing was drawing any more. Now it is two jobs out of five,
+// reported separately so that the lamps of the boot screen light twice and not
 // once — see `boot/plan.js` for the rest of the register, and `boot/CanvasBoot`
 // for the part nobody was waiting for at all.
 

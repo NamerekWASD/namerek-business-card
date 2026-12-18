@@ -80,9 +80,6 @@ export default function Dieselpunk() {
 
   const boot = useBoot();
   const booted = boot.phase === 'fade' || boot.phase === 'done';
-  // Every job has reported and the needle is coming home: the last half-second
-  // in which the scene can be drawn at nobody's expense. See `CanvasBoot`.
-  const settling = boot.phase === 'arrive';
   // NBC-25. Nothing in this scene may move at a visitor who has asked it not
   // to. The intro is the first thing that would — a shudder and a flicker,
   // played before anyone has touched anything — so it is handed its own end
@@ -228,8 +225,8 @@ export default function Dieselpunk() {
           // in place, every light on. That is what the boot screen is for —
           // `CanvasBoot` compiles what it can see, and what it cannot see it
           // leaves for the frame someone is looking at. See `ShaftScene`.
-          warm={!booted} settling={settling}
-          dim={dim} onSettle={boot.settle}
+          warm={!booted}
+          dim={dim} join={boot.join}
         />
       </SceneCanvas>
 
@@ -312,8 +309,8 @@ export default function Dieselpunk() {
         <NearScene
           vw={vw} vh={vh} pos={floorPos} floorPx={floorPitch}
           deck={deckIndex} intro={introClosure(t)} ticker={ticker}
-          ride={ride} settling={settling}
-          dim={dim} onSettle={boot.settle}
+          ride={ride}
+          dim={dim} onSettle={boot.settle} join={boot.join}
         />
       </SceneCanvas>
 

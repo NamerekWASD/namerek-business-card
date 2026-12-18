@@ -1027,7 +1027,7 @@ function Counterweight({ vw, vh, pos, floorPx, ticker }) {
 }
 
 function ShaftScene({
-  vw, vh, pos, floorPx, ticker, ride, deck, intro, warm, settling, dim = 1, onSettle,
+  vw, vh, pos, floorPx, ticker, ride, deck, intro, warm, dim = 1, join,
 }) {
   // the room we can actually see into, which during a trip is not the deck we
   // set off from — see
@@ -1049,7 +1049,7 @@ function ShaftScene({
       </Room>
       {/* last, so its effect runs once every sibling above has attached its
           meshes and there is a whole scene to compile */}
-      <CanvasBoot name="shaft" onSettle={onSettle} again={settling} />
+      <CanvasBoot name="shaft" join={join} />
     </>
   );
 }

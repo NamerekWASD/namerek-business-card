@@ -69,6 +69,15 @@ describe('the mouth fade', () => {
     expect(shader.uniforms.shaftWrap).toBe(wrapUniforms.landing);
   });
 
+  it('still knows a material whose `userData` R3F has replaced', () => {
+    const material = new MeshStandardMaterial();
+    bindMouthFade(material, mouthFadeUniform(0, 1));
+    const once = material.onBeforeCompile;
+    material.userData = { selfLit: true };
+    bindMouthFade(material, mouthFadeUniform(0, 1));
+    expect(material.onBeforeCompile).toBe(once);
+  });
+
   it('binds a material once, however many times it is asked', () => {
     const material = new MeshStandardMaterial();
     bindMouthFade(material, mouthFadeUniform(0, 1));

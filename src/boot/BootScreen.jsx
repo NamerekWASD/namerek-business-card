@@ -4,23 +4,24 @@ import {
   ARRIVE_MS, BOOT_LAMPS, DARK_FADE_MS, FADE_MS, litLamps,
 } from './plan.js';
 import {
-  HOME_DEG, LAMP_Y, LENS_R, PX, PY, RIDE_MS, VIEW_H, VIEW_W, lampX, needleKeyframes,
+  HOME_DEG, LAMP_Y, LENS_R, PX, PY, TRAVEL_EASE, VIEW_H, VIEW_W, lampX, rideFrom,
 } from './dial.js';
+import { prefersReducedMotion } from '../motion/reduced.js';
+import { sleep } from './stops.js';
 import { DialFace, DialGlass, DialNeedle } from './DialArt.jsx';
 
 // The first thing anybody sees: a black screen with the floor indicator from
 // over a lift's doors, its needle riding up and down the building while the
 // scene behind it loads, and a row of lamps that light as the work comes in.
 //
-// Everything that moves here moves on the compositor — a `transform` or an
-// `opacity` keyframe — and nothing is animated from script. The boot is when
+// Everything that moves here moves on the compositor — a transition or a
+// keyframe on `transform` or `opacity` — and nothing is animated from script. The boot is when
 // the main thread is busiest, and the gears this replaced were turned from
 // `requestAnimationFrame`: they froze for exactly as long as they were needed.
 // Script only switches lamps on, which is a step, and a step that lands late
 // still reads as a step.
 
 const BOOT_CSS = `
-${needleKeyframes('boot-needle')}
 @keyframes boot-hum {
   0%, 100% { opacity: 0.75; }
   18% { opacity: 0.95; }
@@ -35,12 +36,10 @@ ${needleKeyframes('boot-needle')}
   70% { opacity: 1; }
   100% { opacity: 1; }
 }
-.boot-ride { animation: boot-needle ${RIDE_MS}ms linear infinite; }
 .boot-hum { animation: boot-hum 3.1s ease-in-out infinite; }
 .boot-lamp-lit { opacity: 0; }
 [data-lit="true"] > .boot-lamp-lit { opacity: 1; animation: boot-strike 320ms linear; }
 @media (prefers-reduced-motion: reduce) {
-  .boot-ride { animation: none; transform: rotate(${HOME_DEG}deg); }
   .boot-hum, [data-lit="true"] > .boot-lamp-lit { animation: none; }
 }
 `;
@@ -76,14 +75,34 @@ function Lamp({ x }) {
   );
 }
 
-/** The angle a running animation has put the needle at, in degrees. */
+/** How far past its own length a ride is given before it is called over. */
+const RIDE_GRACE_MS = 1200;
+
+/**
+ * Resolves once the needle's transition is over *on screen*. Asked of the
+ * animation rather than of a timer: it starts when the compositor gets to it,
+ * which on a busy main thread is well after the style was written, and a timer
+ * would put the GPU to work under a needle still moving. The timer is only for
+ * a document that stops being shown mid-ride and whose clock stands still.
+ */
+function rideOver(el, ms) {
+  const ended = (el.getAnimations?.() ?? []).map((a) => a.finished.catch(() => {}));
+  if (!ended.length) return sleep(ms);
+  return Promise.race([
+    // and two frames more, for the last one to have reached the glass
+    Promise.all(ended).then(() => sleep(34)),
+    sleep(ms + RIDE_GRACE_MS),
+  ]);
+}
+
+/** The angle a running transition has put the needle at, in degrees. */
 function currentDeg(el) {
   const m = /matrix\(([^,]+),\s*([^,]+)/.exec(getComputedStyle(el).transform || '');
   return m ? (Math.atan2(Number(m[2]), Number(m[1])) * 180) / Math.PI : HOME_DEG;
 }
 
 /**
- * @param {{ screen: { fraction: number, phase: string } }} props
+ * @param {{ screen: { fraction: number, phase: string, ride?: () => Promise<unknown> } }} props
  */
 export default function BootScreen({ screen }) {
   const rootRef = useRef(null);
@@ -93,28 +112,37 @@ export default function BootScreen({ screen }) {
   const gone = phase === 'fade' || phase === 'done';
   const dark = gone || phase === 'dark';
 
-  // The needle's motion is handed to the browser once per phase and then left
-  // alone. Arriving takes the angle the ride had reached and swings home from
-  // there with a transition, which is as compositor-driven as the ride was.
+  // The needle rides when the boot says so and at no other time: `stops.js`
+  // keeps the GPU idle for exactly as long as the promise handed back here is
+  // pending. Arriving takes whatever angle it is at and swings home from there,
+  // because the escape hatch can open in the middle of a ride.
   useLayoutEffect(() => {
     const el = needleRef.current;
-    if (!el) return;
-    el.style.transition = 'none';
+    if (!el) return undefined;
+    const still = prefersReducedMotion();
     if (!arrived) {
-      el.style.transform = '';
-      el.classList.add('boot-ride');
-      return;
+      el.style.transition = 'none';
+      el.style.transform = `rotate(${HOME_DEG}deg)`;
+      let floor = 0;
+      screen.ride = () => {
+        if (still || document.hidden) return Promise.resolve();
+        const { to, deg, ms, ease } = rideFrom(floor);
+        floor = to;
+        el.style.transition = `transform ${ms}ms ${ease}`;
+        el.style.transform = `rotate(${deg}deg)`;
+        return rideOver(el, ms);
+      };
+      return () => { screen.ride = undefined; };
     }
-    const still = typeof matchMedia === 'function'
-      && matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.style.transform = `rotate(${currentDeg(el)}deg)`;
-    el.classList.remove('boot-ride');
+    el.style.transition = 'none';
     if (!still) {
       el.getBoundingClientRect(); // commit the start angle before the swing
-      el.style.transition = `transform ${Math.round(ARRIVE_MS * 0.85)}ms cubic-bezier(0.5, 0, 0.25, 1.22)`;
+      el.style.transition = `transform ${Math.round(ARRIVE_MS * 0.85)}ms ${TRAVEL_EASE}`;
     }
     el.style.transform = `rotate(${HOME_DEG}deg)`;
-  }, [arrived]);
+    return undefined;
+  }, [arrived, screen]);
 
   // The lamps, whenever the main thread can spare a frame for them.
   useEffect(() => {
